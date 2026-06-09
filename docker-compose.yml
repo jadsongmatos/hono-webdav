@@ -1,0 +1,40 @@
+services:
+  garage:
+    image: dxflrs/garage:v2.0.0
+    ports:
+      - "9100:9000"
+      - "9103:3903"
+    volumes:
+      - ./garage.toml:/etc/garage.toml:ro
+      - garage-data:/var/lib/garage
+    environment:
+      GARAGE_RPC_SECRET: "a9eb7c0f1b6d8e2a4c3b5d7f9e1a2c4b6d8f0a2c4e6b8d0f2a4c6e8b0d2f4a6c"
+      GARAGE_ADMIN_TOKEN: "garage-admin-token"
+
+  init-garage:
+    image: alpine:latest
+    entrypoint: ["/bin/sh", "/script/init-garage.sh"]
+    depends_on:
+      - garage
+    volumes:
+      - ./init-garage.sh:/script/init-garage.sh:ro
+      - garage-config:/garage-config
+
+  webdav:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: "3000"
+      S3_ENDPOINT: http://garage:9000
+      S3_BUCKET: tld-cache
+      S3_REGION: garage
+    depends_on:
+      init-garage:
+        condition: service_completed_successfully
+    volumes:
+      - garage-config:/garage-config:ro
+
+volumes:
+  garage-data:
+  garage-config:
